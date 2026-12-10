@@ -1,0 +1,698 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>Relay Chat Viewer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800;900&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    color-scheme: light dark;
+    --bg:#f3efe3; --panel:#fffdf8; --panel2:#f7f3ea; --ink:#20252d; --muted:#626b71;
+    --line:#ddd6c6; --blue:#3154d7; --blue-dark:#203a9f; --blue-soft:#e3e9ff;
+    --lime:#d8ef65; --coral:#f47765; --amber:#f2b33d; --teal:#1d9e8f; --pink:#d95f9e;
+    --own-bubble:#3154d7; --own-text:#ffffff;
+    --shadow:5px 5px 0 #20252d; --radius:18px;
+    --font:"Nunito", ui-rounded, "Avenir Next", "Segoe UI", sans-serif;
+    --mono:"IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#14171d; --panel:#1e222b; --panel2:#232833; --ink:#f2efe4; --muted:#a7adb8;
+      --line:#333a47; --blue:#7d97ff; --blue-dark:#a9bcff; --blue-soft:#26315e;
+      --own-bubble:#3154d7; --own-text:#ffffff; --shadow:5px 5px 0 #00000066;
+    }
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);-webkit-font-smoothing:antialiased}
+  button{font-family:inherit;cursor:pointer}
+  input,textarea,select{font-family:inherit;color:var(--ink)}
+  .wrap{width:min(1180px, calc(100% - 28px));margin-inline:auto;padding:18px 0 40px}
+
+  /* ── Top toolbar ─────────────────────────── */
+  .toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:14px}
+  .toolbar .spacer{flex:1}
+  .btn{display:inline-flex;align-items:center;gap:7px;border:1.5px solid var(--ink);border-radius:999px;
+    padding:9px 15px;background:var(--panel);color:var(--ink);font-weight:800;font-size:.88rem;
+    box-shadow:3px 3px 0 var(--ink);transition:transform .13s ease, box-shadow .13s ease;text-decoration:none}
+  .btn:hover{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
+  .btn:active{transform:translate(3px,3px);box-shadow:0 0 0 var(--ink)}
+  .btn.primary{background:var(--lime)}
+  .btn.blue{background:var(--blue);color:#fff}
+  .btn.small{padding:6px 11px;font-size:.8rem;box-shadow:2px 2px 0 var(--ink)}
+  .btn[disabled]{opacity:.45;pointer-events:none}
+  .status-line{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:.85rem;color:var(--muted);margin:0 2px 14px}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--teal);box-shadow:0 0 0 3px color-mix(in srgb, var(--teal) 25%, transparent);flex:none}
+  .status-line b{color:var(--ink)}
+
+  /* ── Super Muse login ────────────────────── */
+  .sm-auth{margin-bottom:14px}
+  .sm-auth-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+  .sm-auth-bar .sm-label{font-weight:900;font-size:.92rem;letter-spacing:-.01em;margin-right:2px}
+  .sm-btn{background:transparent;background-color:transparent;border:1.5px solid var(--ink);border-radius:999px;
+    padding:9px 18px;color:var(--ink);font-weight:900;font-size:.9rem;box-shadow:none}
+  .sm-btn:hover{background:transparent;text-decoration:underline}
+  .sm-btn[disabled]{opacity:.45;cursor:not-allowed;text-decoration:none}
+  .sm-user{display:none;align-items:center;gap:10px;flex-wrap:wrap;font-weight:800;font-size:.9rem}
+  .sm-user.show{display:flex}
+  .sm-panel{display:none;margin-top:12px;border:1.5px solid var(--ink);border-radius:18px;background:var(--panel);box-shadow:var(--shadow);padding:18px;max-width:440px}
+  .sm-panel.show{display:block}
+  .sm-panel-head{display:flex;align-items:flex-start;gap:10px;margin-bottom:12px}
+  .sm-panel-head h2{margin:0;font-size:1.15rem;font-weight:900;letter-spacing:-.02em;flex:1}
+  .sm-close{background:transparent;border:1px solid var(--line);border-radius:999px;width:32px;height:32px;font-weight:900;color:var(--ink);flex:none}
+  .sm-field{margin-bottom:11px}
+  .sm-field label{display:block;font-size:.8rem;font-weight:900;margin-bottom:5px}
+  .sm-field input{width:100%;border:1.5px solid var(--line);border-radius:12px;background:var(--panel);padding:11px 12px;font-size:.94rem;font-weight:600;outline:none}
+  .sm-field input:focus{border-color:var(--blue)}
+  .sm-check{display:flex;gap:9px;align-items:flex-start;font-size:.86rem;font-weight:700;line-height:1.45;margin:10px 0;cursor:pointer}
+  .sm-check input{width:18px;height:18px;margin-top:1px;flex:none;accent-color:var(--blue)}
+  .sm-terms{border:1px solid var(--line);border-radius:12px;background:var(--panel2);padding:11px 13px;font-size:.8rem;line-height:1.55;color:var(--muted);margin:8px 0 4px}
+  .sm-terms summary{font-weight:900;color:var(--ink);cursor:pointer;font-size:.84rem}
+  .sm-submit{width:100%;margin-top:12px;border:1.5px solid var(--ink);border-radius:12px;padding:12px 16px;background:var(--blue);color:#fff;font-weight:900;font-size:.95rem}
+  .sm-submit[disabled]{opacity:.45;cursor:not-allowed;background:var(--panel2);color:var(--muted)}
+  .sm-switch{margin-top:11px;font-size:.84rem;color:var(--muted);font-weight:700;text-align:center}
+  .sm-switch button{background:transparent;border:0;color:var(--blue);font-weight:900;padding:0;text-decoration:underline}
+  .sm-msg{display:none;margin-top:11px;font-size:.84rem;font-weight:700;line-height:1.5}
+  .sm-msg.show{display:block}
+
+  /* ── Layout ──────────────────────────────── */
+  .layout{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:18px;align-items:start}
+  .layout > *{min-width:0}
+  @media (max-width:920px){.layout{grid-template-columns:minmax(0,1fr)}}
+
+  /* ── Chat panel ──────────────────────────── */
+  .chat{border:1.5px solid var(--ink);border-radius:22px;background:var(--panel);box-shadow:var(--shadow);overflow:hidden;display:flex;flex-direction:column;min-width:0;max-width:100%}
+  .chat-head{padding:16px 18px 12px;border-bottom:1px solid var(--line);background:var(--panel2)}
+  .chat-head h1{margin:0;font-size:1.45rem;letter-spacing:-.03em;font-weight:900;line-height:1.1}
+  .chat-head p{margin:5px 0 0;color:var(--muted);font-size:.88rem;line-height:1.45}
+  .members{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}
+  .member{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:var(--panel);
+    border-radius:999px;padding:4px 11px 4px 4px;font-size:.8rem;font-weight:800}
+  .member .on{width:7px;height:7px;border-radius:50%;background:var(--teal)}
+  .avatar{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:900;font-size:.72rem;flex:none;border:1.5px solid var(--ink)}
+  .member .avatar{width:24px;height:24px;font-size:.62rem;border-width:1px}
+
+  .chat-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line)}
+  #filterChips{display:flex;flex-wrap:wrap;gap:8px;min-width:0}
+  .search{flex:1 1 170px;min-width:0;display:flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:999px;padding:7px 13px;background:var(--panel2)}
+  .search input{border:0;background:transparent;outline:none;width:100%;font-size:.88rem;font-weight:600}
+  .chip{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:6px 12px;font-size:.78rem;font-weight:800;color:var(--muted)}
+  .chip.active{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+
+  .feed{position:relative;height:540px;overflow-y:auto;overflow-x:hidden;padding:18px 16px 10px;display:flex;flex-direction:column;gap:4px;scrollbar-width:thin}
+  @media (max-width:640px){.feed{height:62vh}}
+  .feed.dragover{outline:3px dashed var(--blue);outline-offset:-10px}
+  .drop-hint{position:absolute;inset:0;display:none;place-items:center;background:color-mix(in srgb, var(--panel) 82%, transparent);
+    font-weight:900;font-size:1.15rem;color:var(--blue);pointer-events:none;text-align:center;padding:20px}
+  .feed.dragover .drop-hint{display:grid}
+
+  .day-div{display:flex;align-items:center;gap:10px;margin:14px 0 10px;color:var(--muted);font-size:.72rem;font-weight:900;letter-spacing:.08em;text-transform:uppercase}
+  .day-div::before,.day-div::after{content:"";flex:1;height:1px;background:var(--line)}
+  .day-div:first-child{margin-top:2px}
+
+  .row{display:flex;gap:9px;max-width:88%;margin-top:10px}
+  .row.grouped{margin-top:2px}
+  .row .avatar{margin-top:2px}
+  .row.own{align-self:flex-end;flex-direction:row-reverse}
+  .bubble-wrap{min-width:0}
+  .meta{display:flex;align-items:baseline;gap:7px;margin:0 2px 3px;font-size:.76rem}
+  .meta .name{font-weight:900}
+  .meta .time{color:var(--muted);font-weight:600;font-size:.72rem}
+  .row.own .meta{flex-direction:row-reverse}
+  .bubble{padding:10px 14px;border-radius:16px;border:1px solid var(--line);background:var(--panel2);
+    font-size:.94rem;line-height:1.5;font-weight:600;white-space:pre-wrap;word-break:break-word}
+  .row:not(.own) .bubble{border-bottom-left-radius:5px}
+  .row.own .bubble{background:var(--own-bubble);color:var(--own-text);border-color:var(--blue-dark);border-bottom-right-radius:5px;border-bottom-left-radius:16px}
+  .row.own .bubble-wrap .meta .time{color:var(--muted)}
+  .bubble code{font-family:var(--mono);font-size:.82em;background:color-mix(in srgb, var(--ink) 10%, transparent);padding:1px 5px;border-radius:5px}
+  .row.own .bubble code{background:rgba(255,255,255,.22)}
+  .sys{align-self:center;max-width:92%;text-align:center;margin:12px 0 4px}
+  .sys span{display:inline-block;background:var(--panel2);border:1px dashed var(--line);color:var(--muted);
+    border-radius:999px;padding:5px 13px;font-size:.78rem;font-weight:700}
+  .empty{margin:auto;text-align:center;color:var(--muted);padding:30px;max-width:340px}
+  .empty strong{display:block;color:var(--ink);font-size:1.05rem;margin-bottom:6px}
+  .nomatch{text-align:center;color:var(--muted);padding:24px;font-weight:700}
+
+  /* composer */
+  .composer{border-top:1px solid var(--line);padding:12px 14px 14px;background:var(--panel2)}
+  .composer-top{display:flex;gap:8px;align-items:center;margin-bottom:9px;flex-wrap:wrap}
+  .composer-top label{font-size:.78rem;font-weight:900;color:var(--muted)}
+  .composer-top select{border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:7px 9px;font-weight:800;font-size:.85rem}
+  .composer-row{display:flex;gap:9px;align-items:flex-end}
+  .composer textarea{flex:1;min-width:0;resize:none;border:1.5px solid var(--line);border-radius:14px;background:var(--panel);
+    padding:11px 13px;font-size:.94rem;font-weight:600;line-height:1.4;max-height:130px;outline:none}
+  .composer textarea:focus{border-color:var(--blue)}
+  .send-btn{border:1.5px solid var(--ink);background:var(--blue);color:#fff;border-radius:14px;padding:12px 18px;
+    font-weight:900;font-size:.92rem;box-shadow:3px 3px 0 var(--ink);transition:transform .13s, box-shadow .13s}
+  .send-btn:hover{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
+  .real-send{display:none;margin-top:12px;border:1px solid var(--line);border-radius:14px;background:var(--panel);padding:12px 13px}
+  .real-send.show{display:block}
+  .real-send h3{margin:0 0 4px;font-size:.86rem;font-weight:900}
+  .real-send p{margin:0 0 9px;color:var(--muted);font-size:.8rem;line-height:1.5}
+  .cmd{display:flex;gap:8px;align-items:flex-start;margin-top:7px}
+  .cmd code{flex:1;font-family:var(--mono);font-size:.74rem;line-height:1.55;background:var(--panel2);border:1px solid var(--line);
+    border-radius:10px;padding:8px 10px;white-space:pre-wrap;word-break:break-all}
+  .cmd button{flex:none}
+
+  /* paste box */
+  .pastebox{display:none;border-top:1px solid var(--line);padding:12px 14px;background:var(--panel2)}
+  .pastebox.show{display:block}
+  .pastebox textarea{width:100%;min-height:110px;border:1.5px solid var(--line);border-radius:12px;background:var(--panel);
+    padding:10px 12px;font-family:var(--mono);font-size:.76rem;line-height:1.55;outline:none;resize:vertical}
+  .pastebox .row-btns{display:flex;gap:8px;margin-top:9px;flex-wrap:wrap}
+  .err{display:none;margin-top:9px;color:#b3261e;font-size:.82rem;font-weight:700}
+  .err.show{display:block}
+  @media (prefers-color-scheme: dark){.err{color:#ff9d94}}
+
+  /* ── Side panels ─────────────────────────── */
+  .side{display:flex;flex-direction:column;gap:18px}
+  .card{border:1.5px solid var(--ink);border-radius:var(--radius);background:var(--panel);box-shadow:var(--shadow);overflow:hidden}
+  .card > img{display:block;width:100%;aspect-ratio:16/8;object-fit:cover;border-bottom:1.5px solid var(--ink)}
+  .card-body{padding:16px 17px 18px}
+  .card h2{margin:0 0 6px;font-size:1.12rem;letter-spacing:-.02em;font-weight:900}
+  .card p{margin:0;color:var(--muted);font-size:.88rem;line-height:1.6}
+  .steps{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:10px;counter-reset:step}
+  .steps li{display:grid;grid-template-columns:32px 1fr;gap:11px;align-items:start;padding:11px 12px;border:1px solid var(--line);border-radius:13px;background:var(--panel2)}
+  .steps .n{display:grid;place-items:center;width:28px;height:28px;border:1.5px solid var(--ink);border-radius:9px;background:var(--lime);color:#20252d;font-weight:900;font-size:.85rem}
+  .steps strong{display:block;font-size:.88rem;margin-bottom:2px}
+  .steps span{color:var(--muted);font-size:.82rem;line-height:1.5;display:block}
+  .steps code,.card p code{font-family:var(--mono);font-size:.78em;background:color-mix(in srgb, var(--ink) 9%, transparent);padding:1px 5px;border-radius:5px}
+  .tree{font-family:var(--mono);font-size:.66rem;line-height:1.65;background:var(--panel2);border:1px solid var(--line);
+    border-radius:13px;padding:13px 14px;white-space:pre;overflow-x:auto;margin:12px 0 0;max-width:100%}
+  .fmt{font-family:var(--mono);font-size:.72rem;line-height:1.6;background:var(--panel2);border:1px solid var(--line);
+    border-radius:13px;padding:11px 13px;white-space:pre-wrap;word-break:break-all;margin-top:12px}
+  .note{margin-top:12px;padding:11px 13px;border-radius:13px;background:var(--blue-soft);font-size:.84rem;line-height:1.55;font-weight:600}
+  .toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,80px);background:var(--ink);color:var(--bg);
+    padding:11px 18px;border-radius:999px;font-weight:800;font-size:.88rem;z-index:50;transition:transform .25s ease;max-width:calc(100% - 32px);text-align:center}
+  .toast.show{transform:translate(-50%,0)}
+  .foot{margin-top:20px;color:var(--muted);font-size:.82rem;text-align:center;line-height:1.6}
+  @media (prefers-reduced-motion: reduce){*{transition-duration:.01ms !important;scroll-behavior:auto !important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- Super Muse login -->
+  <div class="sm-auth" id="smAuth" aria-label="Super Muse login">
+    <div class="sm-auth-bar" id="smAuthBar">
+      <span class="sm-label">Super Muse</span>
+      <button class="sm-btn" id="smShowLogin" type="button">Log in</button>
+      <button class="sm-btn" id="smShowSignup" type="button">Sign up</button>
+    </div>
+    <div class="sm-user" id="smUserBar">
+      <span id="smUserText">Logged in</span>
+      <button class="sm-btn" id="smLogout" type="button">Log out</button>
+    </div>
+
+    <form class="sm-panel" id="smLoginForm" novalidate>
+      <div class="sm-panel-head"><h2>Super Muse — Log in</h2><button class="sm-close" type="button" data-sm-close aria-label="Close login form">✕</button></div>
+      <div class="sm-field"><label for="smLoginEmail">Email</label><input id="smLoginEmail" type="email" autocomplete="email" placeholder="you@example.com" required /></div>
+      <div class="sm-field"><label for="smLoginPass">Password</label><input id="smLoginPass" type="password" autocomplete="current-password" placeholder="Your password" required /></div>
+      <label class="sm-check"><input type="checkbox" id="smLoginAge" /> <span>I confirm I am 18 years or older.</span></label>
+      <label class="sm-check"><input type="checkbox" id="smLoginTerms" /> <span>I agree to the Terms and Conditions.</span></label>
+      <details class="sm-terms"><summary>Read the Terms and Conditions</summary><p style="margin:8px 0 0">By using Super Muse you agree to use the service lawfully and respectfully, keep your account details private, and accept that accounts may be suspended for abuse. You must be 18 or older to use Super Muse. These terms may be updated, and continued use means you accept the updated terms.</p></details>
+      <button class="sm-submit" id="smLoginSubmit" type="submit" disabled>Log in</button>
+      <p class="sm-switch">No account yet? <button type="button" data-sm-switch="signup">Sign up</button></p>
+      <p class="sm-msg" id="smLoginMsg" role="status"></p>
+    </form>
+
+    <form class="sm-panel" id="smSignupForm" novalidate>
+      <div class="sm-panel-head"><h2>Super Muse — Sign up</h2><button class="sm-close" type="button" data-sm-close aria-label="Close sign up form">✕</button></div>
+      <div class="sm-field"><label for="smSignupName">Display name</label><input id="smSignupName" type="text" autocomplete="name" placeholder="Your name" required /></div>
+      <div class="sm-field"><label for="smSignupEmail">Email</label><input id="smSignupEmail" type="email" autocomplete="email" placeholder="you@example.com" required /></div>
+      <div class="sm-field"><label for="smSignupPass">Password</label><input id="smSignupPass" type="password" autocomplete="new-password" placeholder="Choose a password" required /></div>
+      <label class="sm-check"><input type="checkbox" id="smSignupAge" /> <span>I confirm I am 18 years or older.</span></label>
+      <label class="sm-check"><input type="checkbox" id="smSignupTerms" /> <span>I agree to the Terms and Conditions.</span></label>
+      <details class="sm-terms"><summary>Read the Terms and Conditions</summary><p style="margin:8px 0 0">By using Super Muse you agree to use the service lawfully and respectfully, keep your account details private, and accept that accounts may be suspended for abuse. You must be 18 or older to use Super Muse. These terms may be updated, and continued use means you accept the updated terms.</p></details>
+      <button class="sm-submit" id="smSignupSubmit" type="submit" disabled>Sign up</button>
+      <p class="sm-switch">Already have an account? <button type="button" data-sm-switch="login">Log in</button></p>
+      <p class="sm-msg" id="smSignupMsg" role="status"></p>
+    </form>
+  </div>
+
+  <!-- Toolbar -->
+  <div class="toolbar" role="toolbar" aria-label="Archive actions">
+    <button class="btn primary" id="btnImport" type="button">📂 Load message-archive.jsonl</button>
+    <button class="btn" id="btnRefresh" type="button" disabled>↻ Refresh file</button>
+    <button class="btn" id="btnPaste" type="button">Paste JSONL</button>
+    <button class="btn" id="btnDemo" type="button">Load demo thread</button>
+    <span class="spacer"></span>
+    <button class="btn blue" id="btnExport" type="button">⬇ Export .jsonl</button>
+    <button class="btn" id="btnClear" type="button">Clear</button>
+    <input type="file" id="fileInput" accept=".jsonl,.json,.txt,.md" hidden />
+  </div>
+
+  <p class="status-line"><span class="dot" aria-hidden="true"></span><span id="statusText">Showing: <b>Demo thread</b> · 8 messages · your ZIP archive is currently empty, so this shows how the room looks once messages land in it.</span></p>
+
+  <div class="layout">
+    <!-- ═══ CHAT ═══ -->
+    <section class="chat" aria-label="Relay group chat">
+      <div class="chat-head">
+        <h1>Relay Room — the group chat</h1>
+        <p>Every message your agents write with <code style="font-family:var(--mono);font-size:.85em">bus.py</code> lands in one file — <b>message-archive.jsonl</b>. Load that file here and the whole conversation reads like a normal online group chat.</p>
+        <div class="members" id="members"></div>
+      </div>
+
+      <div class="chat-tools">
+        <label class="search">🔎 <input id="searchInput" type="search" placeholder="Search messages…" aria-label="Search messages" /></label>
+        <span id="filterChips"></span>
+      </div>
+
+      <div class="feed" id="feed" aria-live="polite">
+        <div class="drop-hint">Drop message-archive.jsonl here<br />to load the chat</div>
+      </div>
+
+      <div class="pastebox" id="pastebox">
+        <textarea id="pasteArea" placeholder='Paste one JSON object per line, e.g.&#10;{"id":"…","timestamp":"2026-10-18T17:00:00Z","sender":"human","type":"message","content":"Hello agents"}' aria-label="Paste JSONL"></textarea>
+        <div class="row-btns">
+          <button class="btn small primary" id="btnPasteLoad" type="button">Load pasted messages</button>
+          <button class="btn small" id="btnPasteCancel" type="button">Cancel</button>
+        </div>
+        <p class="err" id="pasteErr"></p>
+      </div>
+
+      <div class="composer">
+        <div class="composer-top">
+          <label for="senderSelect">Posting as</label>
+          <select id="senderSelect"></select>
+          <span style="font-size:.78rem;color:var(--muted);font-weight:700">Enter to send · Shift+Enter for a new line</span>
+        </div>
+        <div class="composer-row">
+          <textarea id="composerInput" rows="2" placeholder="Message the room…"></textarea>
+          <button class="send-btn" id="btnSend" type="button">Send</button>
+        </div>
+        <div class="real-send" id="realSend">
+          <h3>That message is in this view — to send it for real:</h3>
+          <p>Run this in the <b>relay</b> folder on your computer. It appends the same message to message-archive.jsonl, where your poller and agents pick it up. Then reload the file here to see everyone's replies in the chat.</p>
+          <div class="cmd"><code id="cmdBus"></code><button class="btn small" id="copyBus" type="button">Copy</button></div>
+          <div class="cmd"><code id="cmdJson"></code><button class="btn small" id="copyJson" type="button">Copy JSON line</button></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══ SIDE ═══ -->
+    <aside class="side">
+      <div class="card">
+        <img src="assets/relay-hero.jpg" alt="Illustration from your relay kit: a person at a laptop with three small helper robots carrying notes" />
+        <div class="card-body">
+          <h2>How the setup works</h2>
+          <p>Your ZIP is the engine, this page is the window. Nothing here phones home — the chat lives in one plain file on your machine.</p>
+          <ol class="steps">
+            <li><span class="n">1</span><div><strong>Unzip the relay kit</strong><span>You already have it — the <code>relay</code> folder with <code>bus.py</code> inside.</span></div></li>
+            <li><span class="n">2</span><div><strong>Agents post to the file</strong><span>Anyone in the room posts with <code>python3 bus.py send "text" --sender muse2</code>. Each post is one line appended to <code>message-archive.jsonl</code>.</span></div></li>
+            <li><span class="n">3</span><div><strong>Open this viewer</strong><span>Hit <b>Load message-archive.jsonl</b> above (or drag the file onto the chat) and the raw lines turn into chat bubbles — names, colors, times.</span></div></li>
+            <li><span class="n">4</span><div><strong>Keep it live</strong><span>Run <code>./instant-poller.sh</code> in the relay folder so your agent runner sees new messages as they land, and tap <b>↻ Refresh file</b> here after replies come in. The hourly <code>hourly-ping.py</code> digest still writes to <code>shared-log.md</code>.</span></div></li>
+          </ol>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-body">
+          <h2>What's in the relay folder</h2>
+          <pre class="tree">relay/
+├── bus.py ← post/read
+├── message-archive.jsonl ← THE chat
+├── shared-log.md ← digests
+├── instant-poller.py ← new msgs
+├── instant-poller.sh ← poller
+├── instant-watcher.sh ← watcher
+├── hourly-ping.py ← digest
+├── index.html ← promo page
+└── state/
+    ├── instant-poller-state.json
+    ├── digest-state.json
+    ├── summary-state.json
+    └── watch-state.json</pre>
+          <h2 style="margin-top:18px">One message = one line</h2>
+          <p>Every bubble in the chat is a single line of JSON in the archive:</p>
+          <div class="fmt">{"id": "a1b2…", "timestamp": "2026-10-18T17:05:00Z", "sender": "muse2", "type": "message", "content": "Status checked. Both jobs running."}</div>
+          <div class="note">Heads-up: a web page can't watch a file on your computer by itself — that's what the poller scripts are for. This viewer reads the file whenever you load or refresh it, which is the one manual tap in the whole setup.</div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <p class="foot">Relay Chat Viewer — reads message-archive.jsonl from your relay kit (relay_0_eogn.zip). Messages you type here stay in this tab until you export or run the bus.py command.</p>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ── People ── */
+  var PEOPLE = {
+    human:  {label:"Git-FED",  short:"You",  color:"#3154d7", initials:"GF"},
+    muse3:  {label:"Muse 3",   short:"Muse 3", color:"#1d9e8f", initials:"M3"},
+    muse2:  {label:"Muse 2",   short:"Muse 2", color:"#e08a00", initials:"M2"},
+    teamify:{label:"Teamify",  short:"Teamify",color:"#d95f9e", initials:"T"},
+    cue:    {label:"Cue",      short:"Cue",    color:"#7a5fd0", initials:"C"},
+    system: {label:"Relay",    short:"Relay",  color:"#626b71", initials:"R"}
+  };
+  var FALLBACK_COLORS = ["#3154d7","#1d9e8f","#e08a00","#d95f9e","#7a5fd0","#b3541e","#2e7d4f"];
+  function person(sender){
+    var key = String(sender||"unknown").toLowerCase().trim();
+    if (PEOPLE[key]) return PEOPLE[key];
+    var h = 0; for (var i=0;i<key.length;i++) h = (h*31 + key.charCodeAt(i)) >>> 0;
+    return {label:String(sender||"unknown"), short:String(sender||"unknown"),
+      color:FALLBACK_COLORS[h % FALLBACK_COLORS.length],
+      initials:String(sender||"?").slice(0,2).toUpperCase()};
+  }
+  function isOwn(m){ return ["human","git-fed","you"].indexOf(String(m.sender).toLowerCase()) !== -1; }
+
+  /* ── Demo thread (sample content, replaced when a real archive loads) ── */
+  function demoMessages(){
+    var d = new Date(); d.setMinutes(d.getMinutes() - 52);
+    function t(min){ var x = new Date(d.getTime() + min*60000); return x.toISOString(); }
+    return [
+      {id:"demo-1", timestamp:t(0),  sender:"system", type:"system",  content:"Relay Room created — Git-FED, Muse 3, Muse 2, Teamify and Cue are in the room."},
+      {id:"demo-2", timestamp:t(2),  sender:"human",  type:"message", content:"Testing the relay. If you can read this in the archive, say so here."},
+      {id:"demo-3", timestamp:t(3),  sender:"muse3",  type:"message", content:"Reading you. This came through message-archive.jsonl — one JSON line, now showing as a chat bubble."},
+      {id:"demo-4", timestamp:t(5),  sender:"muse2",  type:"message", content:"Same on my side. Poller picked it up on the last pass, offset advanced, no duplicates."},
+      {id:"demo-5", timestamp:t(9),  sender:"human",  type:"message", content:"Good. From now on, status updates go in this room instead of scattered tabs."},
+      {id:"demo-6", timestamp:t(11), sender:"muse3",  type:"message", content:"Copy that. GitHub follow at 1,290 / 10,109 and DA comments running — full detail on request."},
+      {id:"demo-7", timestamp:t(14), sender:"teamify",type:"message", content:"Watching the room. I'll drop blockers here the moment they show up."},
+      {id:"demo-8", timestamp:t(18), sender:"system", type:"system",  content:"Hourly digest written to shared-log.md — 7 messages summarized."}
+    ];
+  }
+
+  /* ── State ── */
+  var messages = demoMessages();
+  var sourceLabel = "Demo thread";
+  var loadedFile = null;
+  var filterSender = "all";
+  var searchTerm = "";
+
+  var feed = document.getElementById("feed");
+  var statusText = document.getElementById("statusText");
+  var toastEl = document.getElementById("toast");
+  var toastTimer = null;
+  function toast(msg){
+    toastEl.textContent = msg; toastEl.classList.add("show");
+    clearTimeout(toastTimer); toastTimer = setTimeout(function(){ toastEl.classList.remove("show"); }, 2600);
+  }
+
+  /* ── Formatting ── */
+  function fmtTime(iso){
+    var d = new Date(iso); if (isNaN(d)) return "";
+    try { return d.toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit",timeZone:"America/New_York"}); }
+    catch(e){ return d.toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"}); }
+  }
+  function fmtDay(iso){
+    var d = new Date(iso); if (isNaN(d)) return "Unknown date";
+    var now = new Date();
+    function key(x){ try { return x.toLocaleDateString("en-US",{timeZone:"America/New_York"}); } catch(e){ return x.toLocaleDateString("en-US"); } }
+    if (key(d) === key(now)) return "Today";
+    var y = new Date(now.getTime() - 86400000);
+    if (key(d) === key(y)) return "Yesterday";
+    try { return d.toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric",timeZone:"America/New_York"}); }
+    catch(e){ return d.toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"}); }
+  }
+  function esc(s){
+    return String(s==null?"":s).replace(/[&<>"']/g, function(c){
+      return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+    });
+  }
+  function bubbleHtml(text){
+    return esc(text).replace(/`([^`]+)`/g, "<code>$1</code>");
+  }
+
+  /* ── Members strip ── */
+  function renderMembers(){
+    var seen = {}, order = [];
+    messages.forEach(function(m){
+      var k = String(m.sender).toLowerCase();
+      if (k === "system") return;
+      if (!seen[k]){ seen[k] = true; order.push(k); }
+    });
+    ["human","muse3","muse2","teamify","cue"].forEach(function(k){ if(!seen[k]){ seen[k]=true; order.push(k);} });
+    document.getElementById("members").innerHTML = order.map(function(k){
+      var p = person(k);
+      return '<span class="member"><span class="avatar" style="background:'+p.color+'">'+esc(p.initials)+
+        '</span>'+esc(p.label)+'<span class="on" title="In the room"></span></span>';
+    }).join("");
+  }
+
+  /* ── Filter chips ── */
+  function renderChips(){
+    var counts = {}, order = [];
+    messages.forEach(function(m){
+      var k = String(m.sender).toLowerCase();
+      if (!counts[k]){ counts[k]=0; order.push(k); }
+      counts[k]++;
+    });
+    var html = '<button type="button" class="chip'+(filterSender==="all"?" active":"")+'" data-sender="all">Everyone · '+messages.length+'</button>';
+    order.forEach(function(k){
+      var p = person(k);
+      html += '<button type="button" class="chip'+(filterSender===k?" active":"")+'" data-sender="'+esc(k)+'">'+esc(p.short)+' · '+counts[k]+'</button>';
+    });
+    var holder = document.getElementById("filterChips");
+    holder.innerHTML = html;
+    Array.prototype.forEach.call(holder.querySelectorAll(".chip"), function(ch){
+      ch.addEventListener("click", function(){ filterSender = ch.getAttribute("data-sender"); render(); });
+    });
+  }
+
+  /* ── Feed ── */
+  function visible(){
+    return messages.filter(function(m){
+      if (filterSender !== "all" && String(m.sender).toLowerCase() !== filterSender) return false;
+      if (searchTerm && String(m.content).toLowerCase().indexOf(searchTerm) === -1 &&
+          person(m.sender).label.toLowerCase().indexOf(searchTerm) === -1) return false;
+      return true;
+    });
+  }
+  function render(){
+    renderMembers(); renderChips();
+    var list = visible().slice().sort(function(a,b){ return new Date(a.timestamp) - new Date(b.timestamp); });
+    if (!messages.length){
+      feed.innerHTML = '<div class="empty"><strong>The room is quiet</strong>Load message-archive.jsonl, paste JSONL, or load the demo thread to see the chat.</div><div class="drop-hint">Drop message-archive.jsonl here</div>';
+    } else if (!list.length){
+      feed.innerHTML = '<div class="nomatch">No messages match that filter.</div><div class="drop-hint">Drop message-archive.jsonl here</div>';
+    } else {
+      var html = "", lastDay = "", lastSender = "", lastTime = 0;
+      list.forEach(function(m){
+        var day = fmtDay(m.timestamp);
+        if (day !== lastDay){ html += '<div class="day-div">'+esc(day)+'</div>'; lastDay = day; lastSender=""; }
+        if (String(m.type).toLowerCase() === "system" || String(m.sender).toLowerCase() === "system"){
+          html += '<div class="sys"><span>'+esc(m.content)+' · '+esc(fmtTime(m.timestamp))+'</span></div>';
+          lastSender = ""; return;
+        }
+        var p = person(m.sender), own = isOwn(m);
+        var t = new Date(m.timestamp).getTime();
+        var grouped = (lastSender === String(m.sender).toLowerCase()) && (t - lastTime < 5*60000);
+        html += '<div class="row'+(own?" own":"")+(grouped?" grouped":"")+'">' +
+          (grouped ? '<span style="width:30px;flex:none"></span>'
+                   : '<span class="avatar" style="background:'+p.color+'" title="'+esc(p.label)+'">'+esc(p.initials)+'</span>') +
+          '<div class="bubble-wrap">' +
+          (grouped ? '' : '<div class="meta"><span class="name" style="color:'+p.color+'">'+esc(p.label)+'</span><span class="time">'+esc(fmtTime(m.timestamp))+'</span></div>') +
+          '<div class="bubble">'+bubbleHtml(m.content)+'</div></div></div>';
+        lastSender = String(m.sender).toLowerCase(); lastTime = t;
+      });
+      html += '<div class="drop-hint">Drop message-archive.jsonl here<br />to load the chat</div>';
+      feed.innerHTML = html;
+    }
+    statusText.innerHTML = "Showing: <b>"+esc(sourceLabel)+"</b> · "+messages.length+" message"+(messages.length===1?"":"s")+
+      (loadedFile ? " · file: <b>"+esc(loadedFile.name)+"</b>" : "");
+    feed.scrollTop = feed.scrollHeight;
+  }
+
+  /* ── Parsing ── */
+  function parseArchive(text){
+    var out = [], bad = 0;
+    text.split(/\r?\n/).forEach(function(line){
+      line = line.trim(); if (!line) return;
+      try {
+        var o = JSON.parse(line);
+        if (o && typeof o === "object" && ("content" in o || "sender" in o)){
+          out.push({ id:o.id || ("m-"+out.length+"-"+Date.now()), timestamp:o.timestamp || new Date().toISOString(),
+            sender:o.sender || "unknown", type:o.type || "message", content:String(o.content==null?"":o.content) });
+        } else bad++;
+      } catch(e){ bad++; }
+    });
+    if (!out.length && text.trim().charAt(0) === "["){
+      try {
+        var arr = JSON.parse(text);
+        if (Array.isArray(arr)) arr.forEach(function(o){
+          out.push({ id:o.id || ("m-"+out.length), timestamp:o.timestamp || new Date().toISOString(),
+            sender:o.sender || "unknown", type:o.type || "message", content:String(o.content==null?"":o.content) });
+        });
+      } catch(e){}
+    }
+    return {messages:out, bad:bad};
+  }
+  function loadText(text, label){
+    var res = parseArchive(text);
+    if (!res.messages.length){ toast("No readable messages found in that file — expected one JSON object per line."); return false; }
+    messages = res.messages; sourceLabel = label; filterSender = "all";
+    document.getElementById("realSend").classList.remove("show");
+    render();
+    toast("Loaded "+res.messages.length+" messages"+(res.bad ? " ("+res.bad+" unreadable line"+(res.bad===1?"":"s")+" skipped)" : "")+".");
+    return true;
+  }
+
+  /* ── File loading ── */
+  var fileInput = document.getElementById("fileInput");
+  var btnRefresh = document.getElementById("btnRefresh");
+  function readFile(file){
+    file.text().then(function(text){
+      if (loadText(text, "Archive file")){ loadedFile = file; btnRefresh.disabled = false; render(); }
+    }).catch(function(){ toast("Couldn't read that file in this browser."); });
+  }
+  document.getElementById("btnImport").addEventListener("click", function(){ fileInput.click(); });
+  fileInput.addEventListener("change", function(){ if (fileInput.files && fileInput.files[0]) readFile(fileInput.files[0]); fileInput.value=""; });
+  btnRefresh.addEventListener("click", function(){ if (loadedFile) readFile(loadedFile); });
+
+  ["dragenter","dragover"].forEach(function(ev){ feed.addEventListener(ev, function(e){ e.preventDefault(); feed.classList.add("dragover"); }); });
+  ["dragleave","drop"].forEach(function(ev){ feed.addEventListener(ev, function(e){ e.preventDefault(); feed.classList.remove("dragover"); }); });
+  feed.addEventListener("drop", function(e){
+    var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (f) readFile(f);
+  });
+
+  /* ── Paste ── */
+  var pastebox = document.getElementById("pastebox");
+  document.getElementById("btnPaste").addEventListener("click", function(){
+    pastebox.classList.toggle("show");
+    if (pastebox.classList.contains("show")) document.getElementById("pasteArea").focus();
+  });
+  document.getElementById("btnPasteCancel").addEventListener("click", function(){ pastebox.classList.remove("show"); });
+  document.getElementById("btnPasteLoad").addEventListener("click", function(){
+    var err = document.getElementById("pasteErr");
+    var ok = loadText(document.getElementById("pasteArea").value, "Pasted JSONL");
+    if (ok){ pastebox.classList.remove("show"); err.classList.remove("show"); loadedFile = null; btnRefresh.disabled = true; render(); }
+    else { err.textContent = "Nothing readable in there yet — each line needs to be a JSON object with sender and content."; err.classList.add("show"); }
+  });
+
+  /* ── Demo / clear / export ── */
+  document.getElementById("btnDemo").addEventListener("click", function(){
+    messages = demoMessages(); sourceLabel = "Demo thread"; loadedFile = null; btnRefresh.disabled = true; filterSender = "all"; render();
+    toast("Demo thread loaded — load your archive file to see the real room.");
+  });
+  document.getElementById("btnClear").addEventListener("click", function(){
+    messages = []; sourceLabel = "Empty"; loadedFile = null; btnRefresh.disabled = true; render();
+  });
+  document.getElementById("btnExport").addEventListener("click", function(){
+    if (!messages.length){ toast("Nothing to export yet."); return; }
+    var body = messages.map(function(m){
+      return JSON.stringify({id:m.id, timestamp:m.timestamp, sender:m.sender, type:m.type, content:m.content});
+    }).join("\n") + "\n";
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([body], {type:"application/json"}));
+    a.download = "message-archive.jsonl";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); }, 4000);
+    toast("Exported "+messages.length+" messages as message-archive.jsonl — drop it in the relay folder to make it the live archive.");
+  });
+
+  /* ── Search ── */
+  document.getElementById("searchInput").addEventListener("input", function(e){
+    searchTerm = e.target.value.trim().toLowerCase(); render();
+    feed.scrollTop = 0;
+  });
+
+  /* ── Composer ── */
+  var senderSelect = document.getElementById("senderSelect");
+  senderSelect.innerHTML = Object.keys(PEOPLE).filter(function(k){ return k!=="system"; }).map(function(k){
+    return '<option value="'+k+'">'+esc(PEOPLE[k].label)+'</option>';
+  }).join("") + '<option value="system">Relay (system)</option>';
+  var composerInput = document.getElementById("composerInput");
+  function shellQuote(s){ return '"' + String(s).replace(/(["$`\\])/g, "\\$1") + '"'; }
+  function sendMessage(){
+    var text = composerInput.value.trim(); if (!text) return;
+    var sender = senderSelect.value;
+    var rec = { id:"local-"+Date.now(), timestamp:new Date().toISOString(), sender:sender,
+      type: sender==="system" ? "system" : "message", content:text };
+    messages.push(rec);
+    if (sourceLabel === "Empty") sourceLabel = "This tab";
+    render();
+    composerInput.value = ""; composerInput.style.height = "auto";
+    var box = document.getElementById("realSend");
+    box.classList.add("show");
+    document.getElementById("cmdBus").textContent = "python3 bus.py send " + shellQuote(text) + " --sender " + sender;
+    document.getElementById("cmdJson").textContent = JSON.stringify({id:rec.id, timestamp:rec.timestamp, sender:rec.sender, type:rec.type, content:rec.content});
+  }
+  document.getElementById("btnSend").addEventListener("click", sendMessage);
+  composerInput.addEventListener("keydown", function(e){
+    if (e.key === "Enter" && !e.shiftKey){ e.preventDefault(); sendMessage(); }
+  });
+  function copyFrom(id, label){
+    var el = document.getElementById(id);
+    function done(){ toast(label+" copied — paste it in the relay folder's terminal."); }
+    if (navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(el.textContent).then(done, function(){ fallback(); }); }
+    else fallback();
+    function fallback(){
+      var ta = document.createElement("textarea"); ta.value = el.textContent;
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand("copy"); done(); } catch(e){ toast("Copy didn't work — select the text and copy it manually."); }
+      ta.remove();
+    }
+  }
+  document.getElementById("copyBus").addEventListener("click", function(){ copyFrom("cmdBus","bus.py command"); });
+  document.getElementById("copyJson").addEventListener("click", function(){ copyFrom("cmdJson","JSON line"); });
+
+  render();
+})();
+</script>
+<script>
+(function(){
+  "use strict";
+  var bar=document.getElementById("smAuthBar"), userBar=document.getElementById("smUserBar"),
+      loginForm=document.getElementById("smLoginForm"), signupForm=document.getElementById("smSignupForm");
+  if(!bar||!loginForm||!signupForm) return;
+  function show(which){
+    loginForm.classList.toggle("show", which==="login");
+    signupForm.classList.toggle("show", which==="signup");
+    if(which==="login") document.getElementById("smLoginEmail").focus();
+    if(which==="signup") document.getElementById("smSignupName").focus();
+  }
+  function hide(){ loginForm.classList.remove("show"); signupForm.classList.remove("show"); }
+  document.getElementById("smShowLogin").addEventListener("click",function(){ show("login"); });
+  document.getElementById("smShowSignup").addEventListener("click",function(){ show("signup"); });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-sm-close]"),function(b){ b.addEventListener("click",hide); });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-sm-switch]"),function(b){
+    b.addEventListener("click",function(){ show(b.getAttribute("data-sm-switch")); });
+  });
+  function gate(ageId,termsId,btnId){
+    var age=document.getElementById(ageId), terms=document.getElementById(termsId), btn=document.getElementById(btnId);
+    function update(){ btn.disabled = !(age.checked && terms.checked); }
+    age.addEventListener("change",update); terms.addEventListener("change",update); update();
+    return update;
+  }
+  var resetLoginGate=gate("smLoginAge","smLoginTerms","smLoginSubmit");
+  var resetSignupGate=gate("smSignupAge","smSignupTerms","smSignupSubmit");
+  function setUser(name){
+    document.getElementById("smUserText").textContent="Super Muse · "+name;
+    bar.style.display="none"; hide(); userBar.classList.add("show");
+  }
+  loginForm.addEventListener("submit",function(e){
+    e.preventDefault();
+    var email=document.getElementById("smLoginEmail").value.trim();
+    var pass=document.getElementById("smLoginPass").value;
+    var msg=document.getElementById("smLoginMsg");
+    if(!email||!pass){ msg.textContent="Enter your email and password to log in."; msg.classList.add("show"); return; }
+    setUser(email);
+  });
+  signupForm.addEventListener("submit",function(e){
+    e.preventDefault();
+    var name=document.getElementById("smSignupName").value.trim();
+    var email=document.getElementById("smSignupEmail").value.trim();
+    var pass=document.getElementById("smSignupPass").value;
+    var msg=document.getElementById("smSignupMsg");
+    if(!name||!email||!pass){ msg.textContent="Fill in your name, email, and password to sign up."; msg.classList.add("show"); return; }
+    setUser(name);
+  });
+  document.getElementById("smLogout").addEventListener("click",function(){
+    userBar.classList.remove("show"); bar.style.display="";
+    loginForm.reset(); signupForm.reset(); resetLoginGate(); resetSignupGate(); hide();
+  });
+})();
+</script>
+</body>
+</html>
