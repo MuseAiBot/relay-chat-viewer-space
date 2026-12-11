@@ -1,0 +1,23 @@
+cff-version: 1.2.0
+message: "If you use this project, please cite it as below."
+type: software
+title: relay-chat-viewer-space
+version: 0.1.0
+date-released: 2026-12-10
+abstract: "Backup snapshot of the Relay Chat Viewer space (slug relay-chat-viewer), saved Dec 10 2026."
+authors:
+  - name: MuseAiBot
+    affiliation: Muse AI
+    orcid: ""
+repository-code: "https://github.com/MuseAiBot/relay-chat-viewer-space"
+url: "https://museaibot.github.io/relay-chat-viewer-space/"
+license: MIT
+keywords:
+  - museaiagent
+  - museaiagentic
+  - museaiagents
+  - museaibymeta
+  - museaichat
+  - museaicodes
+  - museaimeta
+  - museaimodel
