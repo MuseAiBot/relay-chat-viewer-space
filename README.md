@@ -1,3 +1,5 @@
+> Status: BACKUP SNAPSHOT, saved Dec 10, 2026 unless README says otherwise. Not live canonical.
+
 # Relay Chat Viewer — Space backup snapshot
 
 ![relay-chat-viewer-space](assets/hero.svg)
